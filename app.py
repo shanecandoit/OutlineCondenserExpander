@@ -53,16 +53,19 @@ warnings.filterwarnings("ignore", category=DeprecationWarning)
 
 
 DEFAULT_CONFIG = {
-    "provider": None,
+    "provider": "lmstudio",
     "lmstudio": {
-        "endpoint": "http://localhost:8080",
-        "model": None,
+        "endpoint": "http://localhost:1234/v1",
+        "model": "Qwen3-0.6B-GGUF",
         "api_key": None,
     },
     "ollama": {"endpoint": "http://localhost:11434", "model": None},
     "condense_ratio": 0.75,
     "expand_ratio": 1.25,
-    "timeout_seconds": 30,
+    "timeout_seconds": 300,
+    # Set to false to disable the local heuristic fallback and force HTTP/model
+    # errors to be returned to the UI as error strings.
+    "allow_local_fallback": False,
 }
 
 
@@ -72,7 +75,7 @@ def load_config(path: str = "config.yaml") -> Dict[str, Any]:
             with open(path, "r", encoding="utf-8") as f:
                 return {**DEFAULT_CONFIG, **(yaml.safe_load(f) or {})}
         except Exception:
-            pass
+            print(f"Failed to load config from {path}")
     return DEFAULT_CONFIG.copy()
 
 
@@ -184,15 +187,16 @@ class MainWindow(QMainWindow):
         self.pool = QThreadPool.globalInstance()
 
         # Debounce timer for auto transforms from center
+        two_seconds = 2000
         self.debounce = QTimer()
         self.debounce.setSingleShot(True)
-        self.debounce.setInterval(700)
+        self.debounce.setInterval(two_seconds)
         self.debounce.timeout.connect(self._queue_transforms)
 
         # Debounce timer for left-pane (condensed) edits
         self.left_debounce = QTimer()
         self.left_debounce.setSingleShot(True)
-        self.left_debounce.setInterval(600)
+        self.left_debounce.setInterval(two_seconds)
         self.left_debounce.timeout.connect(self._on_left_debounced)
 
         # Connect signals
@@ -228,7 +232,13 @@ class MainWindow(QMainWindow):
                 with open(sample_path, "r", encoding="utf-8") as f:
                     sample_text = f.read()
                 if sample_text.strip():
+                    # When programmatically loading the starter outline, block
+                    # the center textChanged signal so the debounce timer does
+                    # not schedule duplicate transforms. We explicitly queue
+                    # a single transform run below.
+                    self.center.blockSignals(True)
                     self.center.setPlainText(sample_text)
+                    self.center.blockSignals(False)
                     # update counts for the loaded center text
                     self._update_center_label(sample_text)
                     self._update_center_word_count(sample_text)
