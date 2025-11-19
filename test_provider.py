@@ -28,5 +28,5 @@ def test_call_model_includes_outline():
     p = Provider(config={})
     res = p.call_model("Please continue.", outline="Bullet 1\nBullet 2")
     assert res
-    # call_model builds a combined prompt; fallback returns reconstructed detail
+    # call_model builds a combined prompt; fallback is reconstructed detail
     assert "(Reconstructed detail.)" in res or "Outline so far" in res

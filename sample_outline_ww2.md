@@ -1,4 +1,4 @@
-
+WW2 Timeline
 - Before
   - Context
     - Treaty of Versailles resentment
@@ -10,7 +10,6 @@
   - Diplomacy
     - Appeasement policy (Chamberlain)
     - Nazi-Soviet Non-Aggression Pact (1939)
-
 - Early (1939–1941)
   - European Theater
     - Germany invades Poland (Sep 1, 1939)
@@ -21,7 +20,6 @@
   - Global expansion
     - Tripartite Pact (Axis alliance)
     - Pearl Harbor attack (Dec 7, 1941): US enters war
-
 - Mid (1942–1943)
   - Turning points
     - Pacific: Battle of Midway (Naval supremacy shifts to US)
@@ -30,7 +28,6 @@
   - Allied Offensives
     - Invasion of Sicily and Italy
     - Island Hopping strategy in Pacific
-
 - Conclusion (1944–1945)
   - European Victory
     - D-Day: Invasion of Normandy (Jun 6, 1944)

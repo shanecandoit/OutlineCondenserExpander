@@ -21,18 +21,14 @@ without external dependencies. Install `PySide6`, `PyYAML`, and `httpx`
 to enable config and HTTP providers.
 """
 
-import json
 import os
 import re
 import sys
 from dataclasses import dataclass
 from typing import Any, Dict, Optional, List
+import warnings
 
 import yaml
-
-import warnings
-warnings.filterwarnings("ignore", category=ImportWarning)
-warnings.filterwarnings("ignore", category=DeprecationWarning)
 
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, QTimer, Qt, Signal
 from PySide6.QtWidgets import (
@@ -50,10 +46,19 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtGui import QShortcut, QKeySequence
 
+from provider import Provider
+
+warnings.filterwarnings("ignore", category=ImportWarning)
+warnings.filterwarnings("ignore", category=DeprecationWarning)
+
 
 DEFAULT_CONFIG = {
     "provider": None,
-    "lmstudio": {"endpoint": "http://localhost:8080", "model": None, "api_key": None},
+    "lmstudio": {
+        "endpoint": "http://localhost:8080",
+        "model": None,
+        "api_key": None,
+    },
     "ollama": {"endpoint": "http://localhost:11434", "model": None},
     "condense_ratio": 0.75,
     "expand_ratio": 1.25,
@@ -77,9 +82,6 @@ class TransformRequest:
     mode: str  # 'condense', 'expand', or 'reconstruct'
     ratio: float
 
-# Provider implementation
-from provider import Provider
-
 
 class WorkerSignals(QObject):
     finished = Signal(str, str)  # mode, result
@@ -95,7 +97,11 @@ class TransformWorker(QRunnable):
     def run(self) -> None:
         mode = self.request.mode
         try:
-            res = self.provider.transform(self.request.text, mode, self.request.ratio)
+            res = self.provider.transform(
+                self.request.text,
+                mode,
+                self.request.ratio,
+            )
         except Exception as e:
             res = f"[error] {e}"
         self.signals.finished.emit(mode, res)
@@ -133,7 +139,8 @@ class MainWindow(QMainWindow):
         self.center_label = QLabel("Regular (0 chars)")
         self.center_label.setAlignment(Qt.AlignCenter)
         self.center = QPlainTextEdit()
-        self.center.setPlaceholderText("Edit the central outline here (source of truth)")
+        placeholder = "Edit the central outline here (source of truth)"
+        self.center.setPlaceholderText(placeholder)
         center_layout.addWidget(self.center_label)
         center_layout.addWidget(self.center)
 
@@ -196,8 +203,16 @@ class MainWindow(QMainWindow):
         btn_sync.clicked.connect(self._queue_transforms)
 
         # Shortcuts
-        QShortcut(QKeySequence("Ctrl+Alt+C"), self, activated=lambda: self._force_transform("condense"))
-        QShortcut(QKeySequence("Ctrl+Alt+E"), self, activated=lambda: self._force_transform("expand"))
+        QShortcut(
+            QKeySequence("Ctrl+Alt+C"),
+            self,
+            activated=lambda: self._force_transform("condense"),
+        )
+        QShortcut(
+            QKeySequence("Ctrl+Alt+E"),
+            self,
+            activated=lambda: self._force_transform("expand"),
+        )
 
         # initial border styles
         self._set_border_default(self.left)
@@ -206,7 +221,9 @@ class MainWindow(QMainWindow):
 
         # Attempt to load a starter outline file if present
         try:
-            sample_path = os.path.join(os.path.dirname(__file__), "sample_outline_ww2.md")
+            sample_path = os.path.join(
+                os.path.dirname(__file__), "sample_outline_ww2.md"
+            )
             if os.path.exists(sample_path):
                 with open(sample_path, "r", encoding="utf-8") as f:
                     sample_text = f.read()
@@ -220,9 +237,10 @@ class MainWindow(QMainWindow):
         except Exception:
             # don't crash startup on any I/O issue
             pass
+
     def _on_center_changed(self) -> None:
         # user edited center: mark and queue transforms
-        self.status.showMessage("Edited center — queuing transforms...", 1000)
+        self.status.showMessage("Edited center - queuing transforms...", 1000)
         self._set_border_user_updated(self.center)
         self._set_border_outdated(self.left)
         self._set_border_outdated(self.right)
@@ -234,7 +252,7 @@ class MainWindow(QMainWindow):
 
     def _on_left_changed(self) -> None:
         # user edited condensed pane
-        self.status.showMessage("Condensed edited — will reconstruct center...", 1000)
+        self.status.showMessage("Condensed changed - redo center...", 1000)
         self._set_border_user_updated(self.left)
         self._set_border_outdated(self.center)
         self._set_border_outdated(self.right)
@@ -257,7 +275,13 @@ class MainWindow(QMainWindow):
 
     def _force_transform(self, mode: str) -> None:
         text = self.center.toPlainText()
-        ratio = self.config.get("condense_ratio" if mode == "condense" else "expand_ratio", 0.75 if mode == "condense" else 1.25)
+        if mode == "condense":
+            ratio_key = "condense_ratio"
+            default_ratio = 0.75
+        else:
+            ratio_key = "expand_ratio"
+            default_ratio = 1.25
+        ratio = self.config.get(ratio_key, default_ratio)
         req = TransformRequest(text=text, mode=mode, ratio=ratio)
         worker = TransformWorker(req, self.provider)
         worker.signals.finished.connect(self._on_transform_finished)
@@ -272,13 +296,21 @@ class MainWindow(QMainWindow):
             return
 
         # Condense
-        creq = TransformRequest(text=text, mode="condense", ratio=self.config.get("condense_ratio", 0.75))
+        creq = TransformRequest(
+            text=text,
+            mode="condense",
+            ratio=self.config.get("condense_ratio", 0.75),
+        )
         cworker = TransformWorker(creq, self.provider)
         cworker.signals.finished.connect(self._on_transform_finished)
         self.pool.start(cworker)
 
         # Expand
-        ereq = TransformRequest(text=text, mode="expand", ratio=self.config.get("expand_ratio", 1.25))
+        ereq = TransformRequest(
+            text=text,
+            mode="expand",
+            ratio=self.config.get("expand_ratio", 1.25),
+        )
         eworker = TransformWorker(ereq, self.provider)
         eworker.signals.finished.connect(self._on_transform_finished)
         self.pool.start(eworker)
@@ -315,7 +347,10 @@ class MainWindow(QMainWindow):
             # update center word and char counts
             self._update_center_word_count(result)
             self._update_center_label(result)
-            self.status.showMessage("Reconstruction complete — updating expanded pane...", 1500)
+            self.status.showMessage(
+                "Reconstruction complete - updating expanded pane...",
+                1500,
+            )
             # queue expand from the new center
             self._force_transform("expand")
 
@@ -351,22 +386,26 @@ class MainWindow(QMainWindow):
     def _update_left_label(self, text: Optional[str] = None) -> None:
         txt = text if text is not None else self.left.toPlainText()
         n = self._count_non_whitespace_chars(txt)
-        self.left_label.setText(f"Condensed ({n} char{'s' if n != 1 else ''})")
+        plural = "s" if n != 1 else ""
+        self.left_label.setText(f"Condensed ({n} char{plural})")
 
     def _update_right_label(self, text: Optional[str] = None) -> None:
         txt = text if text is not None else self.right.toPlainText()
         n = self._count_non_whitespace_chars(txt)
-        self.right_label.setText(f"Expanded ({n} char{'s' if n != 1 else ''})")
+        plural = "s" if n != 1 else ""
+        self.right_label.setText(f"Expanded ({n} char{plural})")
 
     def _update_center_label(self, text: Optional[str] = None) -> None:
         txt = text if text is not None else self.center.toPlainText()
         n = self._count_non_whitespace_chars(txt)
-        self.center_label.setText(f"Regular ({n} char{'s' if n != 1 else ''})")
+        plural = "s" if n != 1 else ""
+        self.center_label.setText(f"Regular ({n} char{plural})")
 
     def _update_center_word_count(self, text: Optional[str] = None) -> None:
         txt = text if text is not None else self.center.toPlainText()
         n = self._count_words(txt)
-        self.word_count_label.setText(f"Regular: {n} word{'s' if n != 1 else ''}")
+        plural = "s" if n != 1 else ""
+        self.word_count_label.setText(f"Regular: {n} word{plural}")
 
 
 def main(argv: Optional[List[str]] = None) -> int:
