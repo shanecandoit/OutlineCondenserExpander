@@ -34,8 +34,10 @@ class Provider:
         lm_cfg = self.config.get("lmstudio", {})
         endpoint = lm_cfg.get("endpoint", "http://localhost:1234/v1")
 
-        print(f"[DEBUG] Raw endpoint from config: {endpoint}")
-        print(f"[DEBUG] Full lmstudio config: {lm_cfg}")
+        print("[DEBUG] Raw endpoint from config:")
+        print(endpoint)
+        print("[DEBUG] Full lmstudio config:")
+        print(lm_cfg)
 
         api_key = (
             lm_cfg.get("api_key")
@@ -44,13 +46,12 @@ class Provider:
         )
         try:
             self.client = OpenAI(base_url=endpoint, api_key=api_key)
-            print(
-                f"[DEBUG] OpenAI client initialized: base_url={endpoint}, "
-                f"api_key_set={bool(api_key)}"
-            )
+            print("[DEBUG] OpenAI client initialized:")
+            print(f"  base_url={endpoint}")
+            print(f"  api_key_set={bool(api_key)}")
             self._client_init_error = None
         except Exception as e:
-            # Record and surface the initialization error so it's visible in logs/tests
+            # Record initialization error so it's visible in logs/tests
             self.client = None
             self._client_init_error = str(e)
             print(f"[DEBUG] OpenAI client init failed: {e}", file=sys.stderr)
@@ -83,26 +84,33 @@ class Provider:
                 temperature=0.7,
                 stream=False,
             )
-            print(f"[DEBUG] Raw LM Studio response: {raw_response}")
+            print("[DEBUG] Raw LM Studio response:")
+            print(raw_response)
 
             if (
                 not raw_response
                 or not hasattr(raw_response, "choices")
                 or not raw_response.choices
             ):
-                print(f"[ERROR] Invalid response from LM Studio: {raw_response}")
+                print("[ERROR] Invalid response from LM Studio:")
+                print(raw_response)
                 if self.allow_fallback:
                     return self._local_stub(text, mode, ratio)
                 return "[error] invalid response from provider"
 
-            response = getattr(raw_response.choices[0].message, "content", None) or str(raw_response)
+            response = getattr(
+                raw_response.choices[0].message, "content", None
+            ) or str(raw_response)
         except Exception as e:
             print(f"[ERROR] Exception during transform: {e}")
             if self.allow_fallback:
                 return self._local_stub(text, mode, ratio)
             return f"[error] http provider error: {e}"
 
-        print(f"[DEBUG] LM Studio response length: {len(response) if response else 0}")
+        print(
+            f"[DEBUG] LM Studio response length: "
+            f"{len(response) if response else 0}"
+        )
         return response
 
     def call_model(
@@ -116,7 +124,10 @@ class Provider:
         HTTP provider logic used for transforms.
         """
         len_ = len(outline) if outline else 0
-        details = {"prompt_length": len(prompt), "outline_length": len_}
+        details = {
+            "prompt_length": len(prompt),
+            "outline_length": len_,
+        }
         print(f"[DEBUG] call_model() called: {details}")
         provider_name = self.config.get("provider")
         print(f"[DEBUG] provider_name from config: {provider_name}")
@@ -134,21 +145,23 @@ class Provider:
                 temperature=0.7,
                 stream=False,
             )
-            print(f"[DEBUG] Raw LM Studio call_model response: {raw_response}")
+            print("[DEBUG] Raw LM Studio call_model response:")
+            print(raw_response)
 
             if (
                 not raw_response
                 or not hasattr(raw_response, "choices")
                 or not raw_response.choices
             ):
-                print(
-                    f"[ERROR] Invalid response from LM Studio in call_model: {raw_response}"
-                )
+                print("[ERROR] Invalid response from LM Studio in call_model:")
+                print(raw_response)
                 if self.allow_fallback:
                     return self._local_stub(prompt, "call", 1.0)
                 return "[error] invalid response from provider"
 
-            response = getattr(raw_response.choices[0].message, "content", None)
+            response = getattr(
+                raw_response.choices[0].message, "content", None
+            )
             response = response or str(raw_response)
         except Exception as e:
             print(f"[DEBUG] LM Studio call failed: {e}")
@@ -156,7 +169,10 @@ class Provider:
                 print("[DEBUG] Falling back to local stub")
                 return self._local_stub(prompt, "call", 1.0)
             return f"[error] http provider error: {e}"
-        print(f"[DEBUG] LM Studio response length: {len(response) if response else 0}")
+        print(
+            f"[DEBUG] LM Studio response length: "
+            f"{len(response) if response else 0}"
+        )
         return response
 
     def _build_prompt_from_prompt_and_outline(

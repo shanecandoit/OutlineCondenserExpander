@@ -22,7 +22,7 @@ condense_ratio: 0.75
 expand_ratio: 1.25
 
 # Network / request settings
-timeout_seconds: 30
+timeout_seconds: 3600
 max_tokens: 1024
 
 # Optional prompt overrides (simple strings used by the app)
