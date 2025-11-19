@@ -21,8 +21,6 @@ without external dependencies. Install `PySide6`, `PyYAML`, and `httpx`
 to enable config and HTTP providers.
 """
 
-from __future__ import annotations
-
 import json
 import os
 import re
@@ -30,13 +28,11 @@ import sys
 from dataclasses import dataclass
 from typing import Any, Dict, Optional, List
 
-try:
-    import yaml
-except Exception:
-    yaml = None
+import yaml
 
 import warnings
 warnings.filterwarnings("ignore", category=ImportWarning)
+warnings.filterwarnings("ignore", category=DeprecationWarning)
 
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, QTimer, Qt, Signal
 from PySide6.QtWidgets import (
@@ -81,95 +77,8 @@ class TransformRequest:
     mode: str  # 'condense', 'expand', or 'reconstruct'
     ratio: float
 
-
-class Provider:
-    """Provider abstraction. Falls back to a local heuristic when no HTTP
-    provider is available.
-    """
-
-    def __init__(self, config: Dict[str, Any]):
-        self.config = config
-
-    def transform(self, text: str, mode: str, ratio: float) -> str:
-        provider_name = self.config.get("provider")
-        if provider_name in ("lmstudio", "ollama"):
-            try:
-                import httpx
-
-                return self._call_http_provider(text, mode, ratio, httpx)
-            except Exception:
-                # fall back to local
-                pass
-
-        return self._local_stub(text, mode, ratio)
-
-    def _call_http_provider(self, text: str, mode: str, ratio: float, httpx_lib) -> str:
-        cfg = self.config.get(self.config.get("provider") or "", {})
-        endpoint = cfg.get("endpoint")
-        model = cfg.get("model")
-        if not endpoint:
-            return self._local_stub(text, mode, ratio)
-
-        prompt = self._build_prompt(text, mode, ratio)
-        payload = {"model": model, "prompt": prompt, "mode": mode}
-
-        try:
-            with httpx_lib.Client(timeout=self.config.get("timeout_seconds", 30)) as client:
-                r = client.post(endpoint, json=payload)
-                r.raise_for_status()
-                data = r.json()
-                # Try common fields
-                for key in ("text", "output", "result", "completion"):
-                    if key in data:
-                        return data[key]
-                return json.dumps(data)
-        except Exception:
-            return self._local_stub(text, mode, ratio)
-
-    def _build_prompt(self, text: str, mode: str, ratio: float) -> str:
-        pct = int(ratio * 100)
-        if mode == "condense":
-            return f"Condense this text to about {pct}% of the original length while preserving key points:\n\n{text}"
-        if mode == "reconstruct":
-            return f"Reconstruct a regular, mid-level version of this condensed outline. Aim for clarity and restore missing details. Target about {pct}% of the condensed length:\n\n{text}"
-        # expand
-        return f"Expand this text to about {pct}% of the original length by adding clarifying detail and examples:\n\n{text}"
-
-    def _local_stub(self, text: str, mode: str, ratio: float) -> str:
-        if not text.strip():
-            return ""
-
-        sents = re.split(r"(?<=[.!?])\s+", text.strip())
-        if mode == "condense":
-            target = max(1, int(len(sents) * ratio))
-            return " ".join(sents[:target])
-
-        if mode == "reconstruct":
-            # naive reconstruct: repeat sentences and add small clarifications
-            target_len = max(len(sents), int(len(sents) * ratio))
-            out = list(sents)
-            i = 0
-            while len(out) < target_len:
-                base = sents[i % len(sents)]
-                addition = base.rstrip(".?!") + ". (Reconstructed detail.)"
-                out.insert(i * 2 + 1, addition)
-                i += 1
-                if i > 50:
-                    break
-            return " ".join(out)
-
-        # expand
-        target_len = max(len(sents), int(len(sents) * ratio))
-        out = list(sents)
-        i = 0
-        while len(out) < target_len:
-            base = sents[i % len(sents)]
-            addition = base.rstrip(".?!") + ". (For example, consider the detail: ...)"
-            out.insert(i * 2 + 1, addition)
-            i += 1
-            if i > 50:
-                break
-        return " ".join(out)
+# Provider implementation
+from provider import Provider
 
 
 class WorkerSignals(QObject):
@@ -210,33 +119,33 @@ class MainWindow(QMainWindow):
         # Left pane: condensed (editable) with label
         left_container = QWidget()
         left_layout = QVBoxLayout(left_container)
-        left_label = QLabel("Condensed")
-        left_label.setAlignment(Qt.AlignCenter)
+        self.left_label = QLabel("Condensed (0 chars)")
+        self.left_label.setAlignment(Qt.AlignCenter)
         self.left = QPlainTextEdit()
         self.left.setReadOnly(False)
         self.left.setPlaceholderText("Condensed (75%)")
-        left_layout.addWidget(left_label)
+        left_layout.addWidget(self.left_label)
         left_layout.addWidget(self.left)
 
         # Center pane: editable source with label
         center_container = QWidget()
         center_layout = QVBoxLayout(center_container)
-        center_label = QLabel("Regular")
-        center_label.setAlignment(Qt.AlignCenter)
+        self.center_label = QLabel("Regular (0 chars)")
+        self.center_label.setAlignment(Qt.AlignCenter)
         self.center = QPlainTextEdit()
         self.center.setPlaceholderText("Edit the central outline here (source of truth)")
-        center_layout.addWidget(center_label)
+        center_layout.addWidget(self.center_label)
         center_layout.addWidget(self.center)
 
         # Right pane: expanded (read-only) with label
         right_container = QWidget()
         right_layout = QVBoxLayout(right_container)
-        right_label = QLabel("Expanded")
-        right_label.setAlignment(Qt.AlignCenter)
+        self.right_label = QLabel("Expanded (0 chars)")
+        self.right_label.setAlignment(Qt.AlignCenter)
         self.right = QPlainTextEdit()
         self.right.setReadOnly(True)
         self.right.setPlaceholderText("Expanded (125%)")
-        right_layout.addWidget(right_label)
+        right_layout.addWidget(self.right_label)
         right_layout.addWidget(self.right)
 
         splitter.addWidget(left_container)
@@ -260,6 +169,9 @@ class MainWindow(QMainWindow):
         # Status bar
         self.status = QStatusBar()
         self.setStatusBar(self.status)
+        # Add a persistent word-count label for the Regular (center) pane
+        self.word_count_label = QLabel("Regular: 0 words")
+        self.status.addPermanentWidget(self.word_count_label)
 
         # Thread pool for background transforms
         self.pool = QThreadPool.globalInstance()
@@ -292,12 +204,32 @@ class MainWindow(QMainWindow):
         self._set_border_default(self.center)
         self._set_border_default(self.right)
 
+        # Attempt to load a starter outline file if present
+        try:
+            sample_path = os.path.join(os.path.dirname(__file__), "sample_outline_ww2.md")
+            if os.path.exists(sample_path):
+                with open(sample_path, "r", encoding="utf-8") as f:
+                    sample_text = f.read()
+                if sample_text.strip():
+                    self.center.setPlainText(sample_text)
+                    # update counts for the loaded center text
+                    self._update_center_label(sample_text)
+                    self._update_center_word_count(sample_text)
+                    # populate condensed/expanded panes from the center
+                    QTimer.singleShot(200, self._queue_transforms)
+        except Exception:
+            # don't crash startup on any I/O issue
+            pass
     def _on_center_changed(self) -> None:
         # user edited center: mark and queue transforms
         self.status.showMessage("Edited center — queuing transforms...", 1000)
         self._set_border_user_updated(self.center)
         self._set_border_outdated(self.left)
         self._set_border_outdated(self.right)
+        # update word count immediately
+        self._update_center_word_count()
+        # update center char count label immediately
+        self._update_center_label()
         self.debounce.start()
 
     def _on_left_changed(self) -> None:
@@ -306,6 +238,8 @@ class MainWindow(QMainWindow):
         self._set_border_user_updated(self.left)
         self._set_border_outdated(self.center)
         self._set_border_outdated(self.right)
+        # update condensed char count right away
+        self._update_left_label()
         self.left_debounce.start()
 
     def _on_left_debounced(self) -> None:
@@ -359,6 +293,8 @@ class MainWindow(QMainWindow):
             self.left.setPlainText(result)
             self.left.blockSignals(False)
             self._set_border_default(self.left)
+            # update condensed char count
+            self._update_left_label(result)
             self.status.showMessage("Condense complete", 1500)
 
         elif mode == "expand":
@@ -366,6 +302,8 @@ class MainWindow(QMainWindow):
             self.right.setPlainText(result)
             self.right.blockSignals(False)
             self._set_border_default(self.right)
+            # update expanded char count
+            self._update_right_label(result)
             self.status.showMessage("Expand complete", 1500)
 
         elif mode == "reconstruct":
@@ -374,6 +312,9 @@ class MainWindow(QMainWindow):
             self.center.setPlainText(result)
             self.center.blockSignals(False)
             self._set_border_default(self.center)
+            # update center word and char counts
+            self._update_center_word_count(result)
+            self._update_center_label(result)
             self.status.showMessage("Reconstruction complete — updating expanded pane...", 1500)
             # queue expand from the new center
             self._force_transform("expand")
@@ -384,6 +325,8 @@ class MainWindow(QMainWindow):
             self.center.setPlainText(result)
             self.center.blockSignals(False)
             self._set_border_default(self.center)
+            self._update_center_word_count(result)
+            self._update_center_label(result)
             self.status.showMessage(f"{mode} complete", 1500)
 
     # Border helpers
@@ -395,6 +338,35 @@ class MainWindow(QMainWindow):
 
     def _set_border_user_updated(self, widget: QWidget) -> None:
         widget.setStyleSheet("QPlainTextEdit { border: 2px solid #2980b9; }")
+
+    # Counting helpers
+    def _count_non_whitespace_chars(self, text: str) -> int:
+        return len(re.sub(r"\s+", "", text or ""))
+
+    def _count_words(self, text: str) -> int:
+        if not text or not text.strip():
+            return 0
+        return len(re.findall(r"\b\w+\b", text))
+
+    def _update_left_label(self, text: Optional[str] = None) -> None:
+        txt = text if text is not None else self.left.toPlainText()
+        n = self._count_non_whitespace_chars(txt)
+        self.left_label.setText(f"Condensed ({n} char{'s' if n != 1 else ''})")
+
+    def _update_right_label(self, text: Optional[str] = None) -> None:
+        txt = text if text is not None else self.right.toPlainText()
+        n = self._count_non_whitespace_chars(txt)
+        self.right_label.setText(f"Expanded ({n} char{'s' if n != 1 else ''})")
+
+    def _update_center_label(self, text: Optional[str] = None) -> None:
+        txt = text if text is not None else self.center.toPlainText()
+        n = self._count_non_whitespace_chars(txt)
+        self.center_label.setText(f"Regular ({n} char{'s' if n != 1 else ''})")
+
+    def _update_center_word_count(self, text: Optional[str] = None) -> None:
+        txt = text if text is not None else self.center.toPlainText()
+        n = self._count_words(txt)
+        self.word_count_label.setText(f"Regular: {n} word{'s' if n != 1 else ''}")
 
 
 def main(argv: Optional[List[str]] = None) -> int:

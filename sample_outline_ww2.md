@@ -1,0 +1,48 @@
+
+- Before
+  - Context
+    - Treaty of Versailles resentment
+    - League of Nations failure
+  - Aggression
+    - Japan invades Manchuria (1931) and China (1937)
+    - Italy invades Ethiopia (1935)
+    - German annexation: Austria, Sudetenland (1938)
+  - Diplomacy
+    - Appeasement policy (Chamberlain)
+    - Nazi-Soviet Non-Aggression Pact (1939)
+
+- Early (1939–1941)
+  - European Theater
+    - Germany invades Poland (Sep 1, 1939)
+    - Blitzkrieg tactics: Rapid conquest of Denmark, Norway, Netherlands, Belgium
+    - Fall of France (1940)
+    - Battle of Britain: RAF vs. Luftwaffe
+    - Operation Barbarossa: Germany invades USSR (1941)
+  - Global expansion
+    - Tripartite Pact (Axis alliance)
+    - Pearl Harbor attack (Dec 7, 1941): US enters war
+
+- Mid (1942–1943)
+  - Turning points
+    - Pacific: Battle of Midway (Naval supremacy shifts to US)
+    - North Africa: El Alamein (Allies secure Mediterranean)
+    - Eastern Front: Battle of Stalingrad (German advance halted)
+  - Allied Offensives
+    - Invasion of Sicily and Italy
+    - Island Hopping strategy in Pacific
+
+- Conclusion (1944–1945)
+  - European Victory
+    - D-Day: Invasion of Normandy (Jun 6, 1944)
+    - Battle of the Bulge: Last German offensive
+    - Soviet capture of Berlin
+    - Hitler suicide
+    - V-E Day (May 8, 1945)
+  - Pacific Victory
+    - Battles of Iwo Jima and Okinawa
+    - Atomic bombings: Hiroshima and Nagasaki
+    - V-J Day (Aug 15, 1945)
+  - Aftermath
+    - Holocaust extent revealed
+    - United Nations formation
+    - Start of Cold War

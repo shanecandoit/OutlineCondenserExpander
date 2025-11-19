@@ -1,0 +1,5 @@
+PySide6
+PyYAML
+pytest
+flake8
+mypy
