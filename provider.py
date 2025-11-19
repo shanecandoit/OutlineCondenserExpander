@@ -2,8 +2,9 @@
 """
 Provider module extracted from `app.py`.
 
-Provides a `Provider` class that can call HTTP model endpoints (lmstudio, ollama),
-optionally OpenAI, or fall back to a local heuristic stub. It also exposes
+Provides a `Provider` class that can call HTTP model endpoints
+like lmstudio, ollama, optionally OpenAI,
+or fall back to a local heuristic stub. It also exposes
 `call_model(prompt, outline)` to call a model with an explicit prompt and the
 current outline so far.
 """
@@ -41,20 +42,33 @@ class Provider:
 
         return self._local_stub(text, mode, ratio)
 
-    def call_model(self, prompt: str, outline: Optional[str] = None, model: Optional[str] = None) -> str:
+    def call_model(
+        self,
+        prompt: str,
+        outline: Optional[str] = None,
+        model: Optional[str] = None,
+    ) -> str:
         """Call the configured model with an explicit `prompt` and optional
         `outline` context. This is a convenience wrapper around the same
         HTTP provider logic used for transforms.
         """
         provider_name = self.config.get("provider")
-        full_prompt = self._build_prompt_from_prompt_and_outline(prompt, outline)
+        full_prompt = self._build_prompt_from_prompt_and_outline(
+            prompt, outline
+        )
 
         if provider_name in ("lmstudio", "ollama"):
             try:
                 import httpx
 
                 # reuse _call_http_provider shape by passing prompt in the text
-                return self._call_http_provider(full_prompt, "call", 1.0, httpx, model=model)
+                return self._call_http_provider(
+                    full_prompt,
+                    "call",
+                    1.0,
+                    httpx,
+                    model=model,
+                )
             except Exception:
                 pass
 
@@ -65,7 +79,10 @@ class Provider:
 
                 if model is None:
                     model = self.config.get("openai", {}).get("model")
-                api_key = os.environ.get("OPENAI_API_KEY") or self.config.get("openai", {}).get("api_key")
+                api_key = (
+                    os.environ.get("OPENAI_API_KEY")
+                    or self.config.get("openai", {}).get("api_key")
+                )
                 if api_key:
                     openai.api_key = api_key
                 # Use chat completions if available
@@ -79,7 +96,11 @@ class Provider:
                     return resp.choices[0].message.content
                 except Exception:
                     # Fallback to text completion
-                    resp = openai.Completion.create(model=model or "text-davinci-003", prompt=full_prompt, max_tokens=1500)
+                    resp = openai.Completion.create(
+                        model=model or "text-davinci-003",
+                        prompt=full_prompt,
+                        max_tokens=1500,
+                    )
                     return resp.choices[0].text
             except Exception:
                 pass
@@ -87,7 +108,14 @@ class Provider:
         # final fallback
         return self._local_stub(full_prompt, "call", 1.0)
 
-    def _call_http_provider(self, text: str, mode: str, ratio: float, httpx_lib, model: Optional[str] = None) -> str:
+    def _call_http_provider(
+        self,
+        text: str,
+        mode: str,
+        ratio: float,
+        httpx_lib,
+        model: Optional[str] = None,
+    ) -> str:
         cfg = self.config.get(self.config.get("provider") or "", {})
         endpoint = cfg.get("endpoint")
         model = model or cfg.get("model")
@@ -97,7 +125,8 @@ class Provider:
         payload = {"model": model, "prompt": text, "mode": mode}
 
         try:
-            with httpx_lib.Client(timeout=self.config.get("timeout_seconds", 30)) as client:
+            timeout = self.config.get("timeout_seconds", 30)
+            with httpx_lib.Client(timeout=timeout) as client:
                 r = client.post(endpoint, json=payload)
                 r.raise_for_status()
                 data = r.json()
@@ -108,7 +137,9 @@ class Provider:
         except Exception:
             return self._local_stub(text, mode, ratio)
 
-    def _build_prompt_from_prompt_and_outline(self, prompt: str, outline: Optional[str]) -> str:
+    def _build_prompt_from_prompt_and_outline(
+        self, prompt: str, outline: Optional[str]
+    ) -> str:
         if outline and outline.strip():
             return f"Outline so far:\n{outline}\n\nPrompt:\n{prompt}"
         return prompt
@@ -128,7 +159,10 @@ class Provider:
             i = 0
             while len(out) < target_len:
                 base = sents[i % len(sents)]
-                addition = base.rstrip(".?!") + ". (Reconstructed detail.)"
+                addition = (
+                    base.rstrip(".?!")
+                    + ". (Reconstructed detail.)"
+                )
                 out.insert(i * 2 + 1, addition)
                 i += 1
                 if i > 50:
@@ -141,7 +175,10 @@ class Provider:
         i = 0
         while len(out) < target_len:
             base = sents[i % len(sents)]
-            addition = base.rstrip(".?!") + ". (For example, consider the detail: ...)"
+            addition = (
+                base.rstrip(".?!")
+                + ". (For example, consider the detail: ...)"
+            )
             out.insert(i * 2 + 1, addition)
             i += 1
             if i > 50:
