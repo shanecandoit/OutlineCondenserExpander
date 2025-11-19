@@ -1,0 +1,37 @@
+## Example configuration for CondenserExpander
+## Copy this file to `config.yaml` and edit values as needed.
+
+# Choose provider: null, "lmstudio", or "ollama"
+provider: null
+
+# lmstudio-style HTTP provider (example)
+lmstudio:
+  endpoint: "http://localhost:8080/v1/completions"  # adjust to your lmstudio endpoint
+  model: "your-model-name"
+  api_key: null
+
+# Ollama (local) server
+ollama:
+  endpoint: "http://localhost:11434"  # default ollama listen location
+  model: "llama2"                      # example model name
+
+# Transformation ratios applied to center text
+# Left pane will target roughly condense_ratio * length
+# Right pane will target roughly expand_ratio * length
+condense_ratio: 0.75
+expand_ratio: 1.25
+
+# Network / request settings
+timeout_seconds: 30
+max_tokens: 1024
+
+# Optional prompt overrides (simple strings used by the app)
+prompts:
+  condense: "Condense this text to about {pct}% of the original length while preserving key points and structure."
+  expand: "Expand this text to about {pct}% of the original length, adding clarifying detail and examples while keeping the original meaning."
+
+# Notes:
+# - Set `provider` to "lmstudio" or "ollama" to enable network calls.
+# - For lmstudio, ensure the `endpoint` and `model` match your server's API.
+# - For Ollama, the app attempts a minimal HTTP POST; you may need to
+#   adapt the provider adapter in `app.py` to match your Ollama API shape.
