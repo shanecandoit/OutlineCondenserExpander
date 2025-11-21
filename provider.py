@@ -15,6 +15,7 @@ import sys
 from typing import Any, Dict, Optional
 
 from openai import OpenAI
+from postprocess import clean_response
 
 
 DEFAULT_PROVIDER = None
@@ -111,7 +112,8 @@ class Provider:
             f"[DEBUG] LM Studio response length: "
             f"{len(response) if response else 0}"
         )
-        return response
+        # Apply post-processing to clean up the response
+        return clean_response(response)
 
     def call_model(
         self,
@@ -173,7 +175,8 @@ class Provider:
             f"[DEBUG] LM Studio response length: "
             f"{len(response) if response else 0}"
         )
-        return response
+        # Apply post-processing to clean up the response
+        return clean_response(response)
 
     def _build_prompt_from_prompt_and_outline(
         self, prompt: str, outline: Optional[str]
