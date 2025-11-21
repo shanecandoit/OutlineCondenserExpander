@@ -104,6 +104,7 @@ def clean_response(text: str) -> str:
     Applies all cleaning steps in sequence:
     1. Remove <think> tags and content
     2. Remove conversational fluff
+    3. Remove horizontal rules and normalize whitespace
 
     Args:
         text: Raw LLM response text
@@ -122,8 +123,16 @@ def clean_response(text: str) -> str:
     cleaned = remove_think_tags(text)
     cleaned = remove_conversational_fluff(cleaned)
 
-    # Final cleanup: normalize whitespace
-    cleaned = re.sub(r'\n{3,}', '\n\n', cleaned)  # Max 2 consecutive newlines
+    # Remove lines that are just horizontal rules (---, ===, ***, ___, etc.)
+    # This handles them anywhere in the text, not just at the start
+    cleaned = re.sub(r'^\s*[-=*_]{3,}\s*$', '', cleaned, flags=re.MULTILINE)
+    
+    # Normalize whitespace: max 1 blank line between text blocks (2 newlines total)
+    cleaned = re.sub(r'\n\s*\n\s*\n+', '\n\n', cleaned)
+    
+    # Clean up any remaining multiple spaces or tabs
+    cleaned = re.sub(r'[ \t]+', ' ', cleaned)
+    
     cleaned = cleaned.strip()
 
     return cleaned
