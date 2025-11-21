@@ -104,7 +104,8 @@ def clean_response(text: str) -> str:
     Applies all cleaning steps in sequence:
     1. Remove <think> tags and content
     2. Remove conversational fluff
-    3. Remove horizontal rules and normalize whitespace
+    3. Remove trailing commentary (often after ---)
+    4. Remove horizontal rules and normalize whitespace
 
     Args:
         text: Raw LLM response text
@@ -123,8 +124,18 @@ def clean_response(text: str) -> str:
     cleaned = remove_think_tags(text)
     cleaned = remove_conversational_fluff(cleaned)
 
+    # Remove trailing commentary that often appears after a horizontal rule
+    # Pattern: optional whitespace, horizontal rule, then any trailing text
+    # This catches things like "\n\n---\n\nThis timeline covers... Let me know..."
+    cleaned = re.sub(
+        r'\n\s*[-=*_]{3,}\s*\n.*$',
+        '',
+        cleaned,
+        flags=re.DOTALL
+    )
+    
     # Remove lines that are just horizontal rules (---, ===, ***, ___, etc.)
-    # This handles them anywhere in the text, not just at the start
+    # This handles any remaining horizontal rules anywhere in the text
     cleaned = re.sub(r'^\s*[-=*_]{3,}\s*$', '', cleaned, flags=re.MULTILINE)
     
     # Normalize whitespace: max 1 blank line between text blocks (2 newlines total)
