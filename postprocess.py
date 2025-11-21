@@ -125,13 +125,25 @@ def clean_response(text: str) -> str:
     cleaned = remove_conversational_fluff(cleaned)
 
     # Remove trailing commentary that often appears after a horizontal rule
-    # Pattern: optional whitespace, horizontal rule, then any trailing text
-    # This catches things like "\n\n---\n\nThis timeline covers... Let me know..."
+    # Pattern: optional whitespace, horizontal rule (with optional trailing spaces), 
+    # then any trailing text. This catches things like:
+    # "\n\n--- \n\nThis timeline covers..."
+    # "\n\n---\n\nThis provides..."
     cleaned = re.sub(
         r'\n\s*[-=*_]{3,}\s*\n.*$',
         '',
         cleaned,
         flags=re.DOTALL
+    )
+    
+    # Also catch trailing "This [something] provides/covers/includes..." without needing ---
+    # This handles cases where the horizontal rule might have been removed already
+    # Matches both "This covers..." and "This timeline covers..."
+    cleaned = re.sub(
+        r'\n\s*This\s+(?:.*?\s+)?(?:provides|covers|includes|outlines|summarizes).*$',
+        '',
+        cleaned,
+        flags=re.DOTALL | re.IGNORECASE
     )
     
     # Remove lines that are just horizontal rules (---, ===, ***, ___, etc.)
