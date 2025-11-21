@@ -45,6 +45,7 @@ def remove_conversational_fluff(text: str) -> str:
     - "Would you like me to..."
     - "I can help you..."
     - "Here's what I've done..."
+    - "Here's a structured summary..."
     - "Let me know if..."
     - "Is there anything else..."
 
@@ -61,12 +62,19 @@ def remove_conversational_fluff(text: str) -> str:
     # These are common LLM conversational patterns
     patterns: List[Tuple[str, str]] = [
         # Prefix patterns (at start of text or after newlines)
-        (r'(?i)^(?:sure[,!]?\s*)?(?:here\'s|here is)\s+.*?[:]\s*', ''),
-        (r'(?i)^(?:i\'ve|i have)\s+(?:created|made|written).*?[:.]\s*', ''),
-        (r'(?i)^(?:i\'ve|i have)\s+(?:generated|prepared).*?[:.]\s*', ''),
-        (r'(?i)^(?:i can|i\'ll|i will)\s+(?:help|assist).*?[:.]\s*', ''),
-        (r'(?i)^(?:let me|allow me to)\s+.*?[:.]\s*', ''),
+        # More aggressive "Here's..." patterns that catch the whole intro line
+        (r'(?i)^(?:sure[,!]?\s*)?(?:here\'s|here is)\s+.*?[:\n]\s*', ''),
+        (r'(?i)^(?:i\'ve|i have)\s+(?:created|made|written).*?[:.\n]\s*', ''),
+        (r'(?i)^(?:i\'ve|i have)\s+(?:generated|prepared).*?[:.\n]\s*', ''),
+        (r'(?i)^(?:i can|i\'ll|i will)\s+(?:help|assist).*?[:.\n]\s*', ''),
+        (r'(?i)^(?:let me|allow me to)\s+.*?[:.\n]\s*', ''),
         (r'(?i)^(?:certainly|absolutely|of course)[,!]?\s*', ''),
+        
+        # Remove horizontal rules (---, ===, etc.)
+        (r'^\s*[-=*_]{3,}\s*$', ''),
+        
+        # Remove "based on" phrases at the start
+        (r'(?i)^.*?based on (?:your|the) (?:provided )?content[:\n]\s*', ''),
 
         # Suffix patterns (at end of text or before final punctuation)
         (r'(?i)\s*(?:would you like|do you want|should i).*?[?.!]\s*$', ''),

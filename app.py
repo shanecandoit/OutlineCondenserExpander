@@ -8,13 +8,15 @@ Three-pane UI with:
 - right: Expanded (auto-updated)
 
 Behaviors implemented:
-- Left edits mark left blue and center/right red (outdated).
+- Left edits mark left green and center/right red (locked/outdated).
 - After a short debounce, the app will ask the provider to reconstruct the
   center from the condensed left text (mode `reconstruct`). When the
   reconstruction returns, the center is updated and then an expand call
   updates the right pane.
-- Center edits mark center blue and left/right red; normal condense/expand
+- Center edits mark center green and left/right red (locked/outdated); normal condense/expand
   transforms are queued from the center.
+- Other panes are locked (read-only) while one pane is being edited, and unlocked
+  when updates complete.
 
 This file contains a local heuristic provider fallback so the UI runs
 without external dependencies. Install `PySide6`, `PyYAML`, and `httpx`
@@ -254,6 +256,9 @@ class MainWindow(QMainWindow):
         self._set_border_user_updated(self.center)
         self._set_border_outdated(self.left)
         self._set_border_outdated(self.right)
+        # Lock other panes
+        self.left.setReadOnly(True)
+        self.right.setReadOnly(True)
         # update word count immediately
         self._update_center_word_count()
         # update center char count label immediately
@@ -266,6 +271,9 @@ class MainWindow(QMainWindow):
         self._set_border_user_updated(self.left)
         self._set_border_outdated(self.center)
         self._set_border_outdated(self.right)
+        # Lock other panes
+        self.center.setReadOnly(True)
+        self.right.setReadOnly(True)
         # update condensed char count right away
         self._update_left_label()
         self.left_debounce.start()
@@ -335,6 +343,8 @@ class MainWindow(QMainWindow):
             self.left.setPlainText(result)
             self.left.blockSignals(False)
             self._set_border_default(self.left)
+            # Unlock the left pane
+            self.left.setReadOnly(False)
             # update condensed char count
             self._update_left_label(result)
             self.status.showMessage("Condense complete", 1500)
@@ -344,6 +354,7 @@ class MainWindow(QMainWindow):
             self.right.setPlainText(result)
             self.right.blockSignals(False)
             self._set_border_default(self.right)
+            # Right pane is always read-only, no need to unlock
             # update expanded char count
             self._update_right_label(result)
             self.status.showMessage("Expand complete", 1500)
@@ -354,6 +365,8 @@ class MainWindow(QMainWindow):
             self.center.setPlainText(result)
             self.center.blockSignals(False)
             self._set_border_default(self.center)
+            # Unlock the center pane
+            self.center.setReadOnly(False)
             # update center word and char counts
             self._update_center_word_count(result)
             self._update_center_label(result)
@@ -382,7 +395,7 @@ class MainWindow(QMainWindow):
         widget.setStyleSheet("QPlainTextEdit { border: 2px solid #e74c3c; }")
 
     def _set_border_user_updated(self, widget: QWidget) -> None:
-        widget.setStyleSheet("QPlainTextEdit { border: 2px solid #2980b9; }")
+        widget.setStyleSheet("QPlainTextEdit { border: 2px solid #27ae60; }")
 
     # Counting helpers
     def _count_non_whitespace_chars(self, text: str) -> int:
