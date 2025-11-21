@@ -1,5 +1,5 @@
 
-# CondenserExpander — PySide Outliner
+# CondenserExpander - PySide Outliner
 
 A small PySide-based outliner with three synchronized panes:
 - center: the main / canonical outline (mid-level)
@@ -19,14 +19,14 @@ Use this app to quickly condense or expand outline nodes for brainstorming, note
 **Quick Start**
 
 - Requirements: Python 3.10+ and a local/machine-accessible LLM backend if you want automated condense/expand.
-- Recommended packages: `PySide6`, `PyYAML`, and an HTTP client like `httpx` (or `requests`).
+- Recommended packages: `PySide6`, `PyYAML`, and an LLM client like `openai`.
 
 Example setup (recommended):
 
 ```bash
 python -m venv .venv
 source .venv/Scripts/activate   # on Windows (bash shell)
-pip install PySide6 PyYAML httpx
+pip install PySide6 PyYAML openai
 ```
 
 Create a `config.yaml` next to `app.py` (example below), then run:
@@ -34,6 +34,14 @@ Create a `config.yaml` next to `app.py` (example below), then run:
 ```bash
 python app.py
 ```
+
+
+**Screenshot**
+
+![CondenserExpander screenshot](Screenshot.png)
+
+_Screenshot: the three-pane outliner (center = source, left = condensed, right = expanded)._ 
+
 
 **Configuration**
 
@@ -45,7 +53,7 @@ provider: lmstudio           # or: ollama
 
 # For lmstudio-style providers (HTTP endpoint)
 lmstudio:
-	endpoint: "http://localhost:8080"   # example endpoint
+	endpoint: "http://localhost:1234"   # example endpoint
 	model: "your-model-name"
 	api_key: null                         # optional
 
@@ -84,14 +92,6 @@ Notes:
 - **Copy pane**: `Ctrl+C` when a pane is focused.
 - **Sync**: small sync button (or `Ctrl+S`) to push center -> left/right and optionally commit changes.
 
-Customize shortcuts in the code or add a simple preferences UI as needed.
-
-**Provider Integration Tips**
-- lmstudio: ensure the endpoint is reachable and uses the expected API schema of your local LM server. Many lmstudio setups expose an HTTP JSON API.
-- Ollama: default server at `http://localhost:11434` responds to model completions. Confirm the model name and server status before using.
-
-If you want to run the app without a provider (offline mode), you can stub the API client to return heuristic shorten/lengthen results (basic approach: remove filler sentences for condense; add clarifying phrases for expand).
-
 **Development**
 - Code entrypoint: `app.py` (run with `python app.py`).
 - UI framework: `PySide6`.
@@ -102,7 +102,7 @@ If you want to run the app without a provider (offline mode), you can stub the A
 - Too long/short results: tweak `condense_ratio` / `expand_ratio`, or adjust prompt templates in the code.
 - Slow UI: reduce request frequency or increase debounce interval in the UI layer.
 
-**Extending**
+**Extending?**
 - Add provider adapters: each provider should implement a small interface: `send_prompt(text, prompt_type, settings)` returning transformed text.
 - Add per-node metadata: allow per-node ratio overrides, tags, or custom prompts.
 
@@ -112,24 +112,17 @@ If you want to run the app without a provider (offline mode), you can stub the A
 provider: ollama
 
 lmstudio:
-	endpoint: "http://localhost:8080"
-	model: "starcoder-mini"
+	endpoint: "http://localhost:1234"
+	model: "Qwen3-0.6B-GGUF"
 	api_key: null
 
 ollama:
 	endpoint: "http://localhost:11434"
-	model: "llama2"
+	model: "Qwen3-0.6B-GGUF"
 
 condense_ratio: 0.75
 expand_ratio: 1.25
 ```
 
 **License**
-- MIT — modify as needed for your project.
-
----
-
-If you want, I can also:
-- add a small `requirements.txt` and `config.example.yaml`, or
-- implement a minimal provider adapter for `ollama` so the app can run out of the box.
-
+AGPL

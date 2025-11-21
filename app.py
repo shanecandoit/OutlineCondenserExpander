@@ -70,6 +70,31 @@ DEFAULT_CONFIG = {
     "allow_local_fallback": False,
 }
 
+# Simple dark and light stylesheets applied to the QApplication.
+# Dark mode is the default applied at startup; the MainWindow provides
+# a toolbar button to toggle between themes.
+DARK_STYLESHEET = """
+QWidget { background-color: #121212; color: #e0e0e0; }
+QPlainTextEdit { background-color: #1e1e1e; color: #e8e8e8; selection-background-color: #264f78; }
+QLabel { color: #e0e0e0; }
+QToolBar { background: #1a1a1a; border: none; }
+QStatusBar { background: #141414; color: #cfcfcf; }
+QPushButton { background-color: #2a2a2a; color: #e0e0e0; border: 1px solid #333; padding: 4px; }
+QPushButton:pressed { background-color: #333333; }
+QSplitter::handle { background: #222; }
+"""
+
+LIGHT_STYLESHEET = """
+QWidget { background-color: #f6f6f6; color: #202020; }
+QPlainTextEdit { background-color: #ffffff; color: #202020; selection-background-color: #cfe2ff; }
+QLabel { color: #202020; }
+QToolBar { background: #f0f0f0; border: none; }
+QStatusBar { background: #f0f0f0; color: #202020; }
+QPushButton { background-color: #ffffff; color: #202020; border: 1px solid #ccc; padding: 4px; }
+QPushButton:pressed { background-color: #e6e6e6; }
+QSplitter::handle { background: #ddd; }
+"""
+
 
 def load_config(path: str = "config.yaml") -> Dict[str, Any]:
     if os.path.exists(path) and yaml is not None:
@@ -115,7 +140,7 @@ class TransformWorker(QRunnable):
 class MainWindow(QMainWindow):
     def __init__(self, config: Dict[str, Any]):
         super().__init__()
-        self.setWindowTitle("CondenserExpander")
+        self.setWindowTitle("Outline CondenserExpander")
         self.resize(1000, 600)
 
         self.config = config
@@ -174,9 +199,14 @@ class MainWindow(QMainWindow):
         btn_condense = QPushButton("Condense")
         btn_expand = QPushButton("Expand")
         btn_sync = QPushButton("Sync Now")
+        # Theme toggle button (default to Dark mode)
+        self.btn_theme = QPushButton("Light Mode")
+        self.btn_theme.setToolTip("Toggle dark/light theme")
+        self.btn_theme.clicked.connect(self._toggle_theme)
         toolbar.addWidget(btn_condense)
         toolbar.addWidget(btn_expand)
         toolbar.addWidget(btn_sync)
+        toolbar.addWidget(self.btn_theme)
 
         # Status bar
         self.status = QStatusBar()
@@ -224,6 +254,10 @@ class MainWindow(QMainWindow):
         self._set_border_default(self.left)
         self._set_border_default(self.center)
         self._set_border_default(self.right)
+
+        # Theme state: start in dark mode by default
+        self._is_dark = True
+        self._apply_dark_theme()
 
         # Attempt to load a starter outline file if present
         try:
@@ -389,13 +423,40 @@ class MainWindow(QMainWindow):
 
     # Border helpers
     def _set_border_default(self, widget: QWidget) -> None:
-        widget.setStyleSheet("QPlainTextEdit { border: 1px solid #ccc; }")
+        # Use borders that adapt reasonably to the widget's theme
+        if getattr(self, "_is_dark", True):
+            widget.setStyleSheet("QPlainTextEdit { border: 1px solid #4a4a4a; }")
+        else:
+            widget.setStyleSheet("QPlainTextEdit { border: 1px solid #ccc; }")
 
     def _set_border_outdated(self, widget: QWidget) -> None:
         widget.setStyleSheet("QPlainTextEdit { border: 2px solid #e74c3c; }")
 
     def _set_border_user_updated(self, widget: QWidget) -> None:
         widget.setStyleSheet("QPlainTextEdit { border: 2px solid #27ae60; }")
+
+    # Theme helpers
+    def _apply_dark_theme(self) -> None:
+        app = QApplication.instance()
+        if app is not None:
+            app.setStyleSheet(DARK_STYLESHEET)
+        self._is_dark = True
+        if hasattr(self, "btn_theme"):
+            self.btn_theme.setText("Light Mode")
+
+    def _apply_light_theme(self) -> None:
+        app = QApplication.instance()
+        if app is not None:
+            app.setStyleSheet(LIGHT_STYLESHEET)
+        self._is_dark = False
+        if hasattr(self, "btn_theme"):
+            self.btn_theme.setText("Dark Mode")
+
+    def _toggle_theme(self) -> None:
+        if getattr(self, "_is_dark", True):
+            self._apply_light_theme()
+        else:
+            self._apply_dark_theme()
 
     # Counting helpers
     def _count_non_whitespace_chars(self, text: str) -> int:
